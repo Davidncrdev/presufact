@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Presupuestos y Facturas</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 12px;
+            border: 2px solid #e9ecef;
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .items-section {
+            margin: 30px 0;
+        }
+
+        .item-row {
+            display: grid;
+            grid-template-columns: 2fr 100px 120px 120px 50px;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: start;
+        }
+
+        .item-row input {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+        }
+
+        .item-total {
+            padding: 12px;
+            background: #e9ecef;
+            border-radius: 8px;
+            text-align: right;
+            font-weight: bold;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .btn-add {
+            background: #28a745;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        .btn-add:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .btn-remove {
+            background: #dc3545;
+            color: white;
+            padding: 12px;
+            font-size: 20px;
+        }
+
+        .btn-remove:hover {
+            background: #c82333;
+        }
+
+        .btn-generate {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            width: 100%;
+            padding: 20px;
+            font-size: 18px;
+            margin-top: 30px;
+        }
+
+        .btn-generate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .totals {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #dee2e6;
+            font-size: 18px;
+        }
+
+        .total-row.final {
+            border-top: 3px solid #667eea;
+            border-bottom: 3px solid #667eea;
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            margin-top: 15px;
+        }
+
+        .payment-section {
+            background: #fff3cd;
+            padding: 25px;
+            border-radius: 12px;
+            border: 2px solid #ffc107;
+            margin-top: 30px;
+        }
+
+        .payment-breakdown {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .row {
+                grid-template-columns: 1fr;
+            }
+            
+            .item-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📄 Generador de Presupuestos y Facturas</h1>
+            <p>Sistema profesional con aviso legal incluido</p>
+        </div>
+
+        <div class="content">
+            <div class="form-group">
+                <label>Tipo de Documento</label>
+                <select id="docType">
+                    <option value="presupuesto">Presupuesto</option>
+                    <option value="factura">Factura</option>
+                </select>
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label>Número de Documento</label>
+                    <input type="text" id="docNumber" placeholder="Ej: 2024-001">
+                </div>
+                <div class="form-group">
+                    <label>Fecha</label>
+                    <input type="date" id="docDate">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="section">
+                    <h2>Datos del Prestador</h2>
+                    <div class="form-group">
+                        <label>Nombre de la Empresa</label>
+                        <input type="text" id="companyName" placeholder="Tu empresa">
+                    </div>
+                    <div class="form-group">
+                        <label>CIF</label>
+                        <input type="text" id="companyCif" placeholder="B12345678">
+                    </div>
+                    <div class="form-group">
+                        <label>Dirección</label>
+                        <input type="text" id="companyAddress" placeholder="Calle, número, ciudad">
+                    </div>
+                    <div class="form-group">
+                        <label>Teléfono</label>
+                        <input type="text" id="companyPhone" placeholder="600 000 000">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="companyEmail" placeholder="contacto@empresa.com">
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h2>Datos del Cliente</h2>
+                    <div class="form-group">
+                        <label>Nombre del Cliente</label>
+                        <input type="text" id="clientName" placeholder="Nombre del cliente">
+                    </div>
+                    <div class="form-group">
+                        <label>CIF/NIF</label>
+                        <input type="text" id="clientCif" placeholder="12345678A">
+                    </div>
+                    <div class="form-group">
+                        <label>Dirección</label>
+                        <input type="text" id="clientAddress" placeholder="Calle, número, ciudad">
+                    </div>
+                    <div class="form-group">
+                        <label>Teléfono</label>
+                        <input type="text" id="clientPhone" placeholder="600 000 000">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="clientEmail" placeholder="cliente@email.com">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>Fechas del Servicio</h2>
+                <div class="row">
+                    <div class="form-group">
+                        <label>Fecha de Inicio</label>
+                        <input type="date" id="startDate">
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha de Finalización</label>
+                        <input type="date" id="endDate">
+                    </div>
+                </div>
+            </div>
+
+            <div class="items-section">
+                <h2 style="color: #667eea; margin-bottom: 20px;">Servicios / Productos</h2>
+                <button class="btn btn-add" onclick="addItem()">+ Añadir Línea</button>
+                <div id="itemsContainer"></div>
+            </div>
+
+            <div class="totals">
+                <div class="total-row">
+                    <span>Subtotal:</span>
+                    <span id="subtotal">0,00 €</span>
+                </div>
+                <div class="total-row">
+                    <span>IVA (21%):</span>
+                    <span id="iva">0,00 €</span>
+                </div>
+                <div class="total-row final">
+                    <span>TOTAL:</span>
+                    <span id="total">0,00 €</span>
+                </div>
+            </div>
+
+            <div class="payment-section">
+                <h2 style="color: #856404; margin-bottom: 15px;">Condiciones de Pago</h2>
+                <div class="form-group">
+                    <label>Pago Inicial / Reserva (€)</label>
+                    <input type="number" id="initialPayment" value="0" step="0.01" onchange="calculateTotals()">
+                </div>
+                <div class="payment-breakdown" id="paymentBreakdown" style="display: none;">
+                    <div class="total-row">
+                        <span>Pago inicial:</span>
+                        <span id="initialAmount" style="color: #28a745; font-weight: bold;">0,00 €</span>
+                    </div>
+                    <div class="total-row">
+                        <span>Pago final:</span>
+                        <span id="finalAmount" style="color: #667eea; font-weight: bold;">0,00 €</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Observaciones / Notas</label>
+                <textarea id="notes" rows="4" placeholder="Información adicional, términos específicos, etc."></textarea>
+            </div>
+
+            <button class="btn btn-generate" onclick="generatePDF()">📥 Generar y Descargar PDF</button>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('docDate').valueAsDate = new Date();
+
+        let itemCount = 0;
+
+        function addItem() {
+            const container = document.getElementById('itemsContainer');
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'item-row';
+            itemDiv.id = 'item-' + itemCount;
+            itemDiv.innerHTML = '<input type="text" placeholder="Descripción del servicio/producto" class="item-desc">' +
+                '<input type="number" value="1" min="0" class="item-qty" onchange="calculateTotals()">' +
+                '<input type="number" value="0" step="0.01" min="0" class="item-price" onchange="calculateTotals()">' +
+                '<div class="item-total">0,00 €</div>' +
+                '<button class="btn btn-remove" onclick="removeItem(' + itemCount + ')">×</button>';
+            container.appendChild(itemDiv);
+            itemCount++;
+        }
+
+        function removeItem(id) {
+            const item = document.getElementById('item-' + id);
+            if (item) {
+                item.remove();
+                calculateTotals();
+            }
+        }
+
+        function calculateTotals() {
+            const items = document.querySelectorAll('.item-row');
+            let subtotal = 0;
+
+            items.forEach(function(item) {
+                const qty = parseFloat(item.querySelector('.item-qty').value) || 0;
+                const price = parseFloat(item.querySelector('.item-price').value) || 0;
+                const total = qty * price;
+                item.querySelector('.item-total').textContent = formatCurrency(total);
+                subtotal += total;
+            });
+
+            const iva = subtotal * 0.21;
+            const total = subtotal + iva;
+
+            document.getElementById('subtotal').textContent = formatCurrency(subtotal);
+            document.getElementById('iva').textContent = formatCurrency(iva);
+            document.getElementById('total').textContent = formatCurrency(total);
+
+            const initialPayment = parseFloat(document.getElementById('initialPayment').value) || 0;
+            const finalPayment = total - initialPayment;
+
+            if (initialPayment > 0) {
+                document.getElementById('paymentBreakdown').style.display = 'block';
+                document.getElementById('initialAmount').textContent = formatCurrency(initialPayment);
+                document.getElementById('finalAmount').textContent = formatCurrency(finalPayment);
+            } else {
+                document.getElementById('paymentBreakdown').style.display = 'none';
+            }
+        }
+
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('es-ES', {
+                style: 'currency',
+                currency: 'EUR'
+            }).format(amount);
+        }
+
+        function generatePDF() {
+            const jsPDF = window.jspdf.jsPDF;
+            const doc = new jsPDF();
+
+            const docType = document.getElementById('docType').value;
+            const docTitle = docType === 'presupuesto' ? 'PRESUPUESTO' : 'FACTURA';
+            
+            const data = {
+                docNumber: document.getElementById('docNumber').value || 'N/A',
+                docDate: document.getElementById('docDate').value,
+                company: {
+                    name: document.getElementById('companyName').value || 'Nombre de la Empresa',
+                    cif: document.getElementById('companyCif').value || 'N/A',
+                    address: document.getElementById('companyAddress').value || 'Dirección',
+                    phone: document.getElementById('companyPhone').value || 'N/A',
+                    email: document.getElementById('companyEmail').value || 'N/A'
+                },
+                client: {
+                    name: document.getElementById('clientName').value || 'Nombre del Cliente',
+                    cif: document.getElementById('clientCif').value || 'N/A',
+                    address: document.getElementById('clientAddress').value || 'Dirección',
+                    phone: document.getElementById('clientPhone').value || 'N/A',
+                    email: document.getElementById('clientEmail').value || 'N/A'
+                },
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value,
+                notes: document.getElementById('notes').value,
+                initialPayment: parseFloat(document.getElementById('initialPayment').value) || 0
+            };
+
+            const items = [];
+            document.querySelectorAll('.item-row').forEach(function(item) {
+                items.push({
+                    desc: item.querySelector('.item-desc').value || 'Servicio',
+                    qty: parseFloat(item.querySelector('.item-qty').value) || 0,
+                    price: parseFloat(item.querySelector('.item-price').value) || 0
+                });
+            });
+
+            let y = 20;
+
+            doc.setFontSize(24);
+            doc.setTextColor(102, 126, 234);
+            doc.text(docTitle, 105, y, { align: 'center' });
+            y += 10;
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text('Nº ' + data.docNumber + ' | Fecha: ' + data.docDate, 105, y, { align: 'center' });
+            y += 15;
+
+            doc.setDrawColor(102, 126, 234);
+            doc.setLineWidth(0.5);
+            doc.line(20, y, 190, y);
+            y += 10;
+
+            doc.setFontSize(12);
+            doc.setTextColor(0);
+            doc.setFont(undefined, 'bold');
+            doc.text('Datos del Prestador', 20, y);
+            doc.text('Datos del Cliente', 115, y);
+            y += 7;
+
+            doc.setFontSize(10);
+            doc.setFont(undefined, 'normal');
+            
+            const leftCol = 20;
+            const rightCol = 115;
+            
+            doc.setFont(undefined, 'bold');
+            doc.text(data.company.name, leftCol, y);
+            doc.text(data.client.name, rightCol, y);
+            y += 5;
+            
+            doc.setFont(undefined, 'normal');
+            doc.text('CIF: ' + data.company.cif, leftCol, y);
+            doc.text('CIF/NIF: ' + data.client.cif, rightCol, y);
+            y += 5;
+            doc.text(data.company.address, leftCol, y);
+            doc.text(data.client.address, rightCol, y);
+            y += 5;
+            doc.text('Tel: ' + data.company.phone, leftCol, y);
+            doc.text('Tel: ' + data.client.phone, rightCol, y);
+            y += 5;
+            doc.text('Email: ' + data.company.email, leftCol, y);
+            doc.text('Email: ' + data.client.email, rightCol, y);
+            y += 10;
+
+            if (data.startDate || data.endDate) {
+                doc.setFont(undefined, 'bold');
+                doc.text('Fechas del Servicio', leftCol, y);
+                y += 5;
+                doc.setFont(undefined, 'normal');
+                if (data.startDate) {
+                    doc.text('Fecha de inicio: ' + data.startDate, leftCol, y);
+                    y += 5;
+                }
+                if (data.endDate) {
+                    doc.text('Fecha de finalizacion: ' + data.endDate, leftCol, y);
+                    y += 5;
+                }
+                y += 5;
+            }
+
+            doc.setFont(undefined, 'bold');
+            doc.text('Detalle de Servicios', leftCol, y);
+            y += 7;
+
+            doc.setFillColor(102, 126, 234);
+            doc.rect(20, y - 5, 170, 8, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.text('Descripcion', 22, y);
+            doc.text('Cant.', 140, y);
+            doc.text('Precio', 158, y);
+            doc.text('Total', 178, y);
+            y += 8;
+
+            doc.setTextColor(0);
+            doc.setFont(undefined, 'normal');
+            let subtotal = 0;
+
+            items.forEach(function(item) {
+                const total = item.qty * item.price;
+                subtotal += total;
+
+                if (y > 250) {
+                    doc.addPage();
+                    y = 20;
+                }
+
+                doc.text(item.desc.substring(0, 50), 22, y);
+                doc.text(item.qty.toString(), 142, y);
+                doc.text(formatCurrency(item.price), 160, y);
+                doc.text(formatCurrency(total), 180, y);
+                y += 6;
+            });
+
+            y += 5;
+
+            const iva = subtotal * 0.21;
+            const total = subtotal + iva;
+
+            doc.setDrawColor(200);
+            doc.line(140, y, 190, y);
+            y += 5;
+
+            doc.text('Subtotal:', 140, y);
+            doc.text(formatCurrency(subtotal), 180, y);
+            y += 5;
+
+            doc.text('IVA (21%):', 140, y);
+            doc.text(formatCurrency(iva), 180, y);
+            y += 5;
+
+            doc.setFont(undefined, 'bold');
+            doc.setFontSize(12);
+            doc.text('TOTAL:', 140, y);
+            doc.text(formatCurrency(total), 180, y);
+            y += 10;
+
+            if (data.initialPayment > 0) {
+                doc.setFontSize(11);
+                doc.setFillColor(255, 243, 205);
+                doc.rect(20, y - 3, 170, 20, 'F');
+                doc.setTextColor(0);
+                doc.text('Condiciones de Pago', 22, y);
+                y += 6;
+                doc.setFontSize(10);
+                doc.setFont(undefined, 'normal');
+                doc.text('Pago inicial / Reserva: ' + formatCurrency(data.initialPayment), 22, y);
+                y += 5;
+                doc.text('Pago final: ' + formatCurrency(total - data.initialPayment), 22, y);
+                y += 10;
+            }
+
+            if (data.notes) {
+                if (y > 240) {
+                    doc.addPage();
+                    y = 20;
+                }
+                doc.setFont(undefined, 'bold');
+                doc.setFontSize(11);
+                doc.text('Observaciones', 20, y);
+                y += 6;
+                doc.setFont(undefined, 'normal');
+                doc.setFontSize(10);
+                const lines = doc.splitTextToSize(data.notes, 170);
+                doc.text(lines, 20, y);
+                y += lines.length * 5;
+            }
+
+            doc.addPage();
+            y = 20;
+
+            const legalText = 'AVISO LEGAL – PRESUPUESTOS Y FACTURAS\n\nEl presente documento constituye un aviso legal vinculante y forma parte integrante e inseparable del presupuesto y/o factura emitido por el prestador del servicio. Su aceptacion, ya sea expresa o tacita, implica la plena conformidad del cliente con todas y cada una de las condiciones legales, economicas y contractuales aqui recogidas, de conformidad con la legislacion vigente en el Reino de España.\n\n1. Confidencialidad\n\nEl presente presupuesto y/o factura, asi como la totalidad de la informacion tecnica, economica, comercial y estrategica contenida en el mismo, tiene caracter estrictamente confidencial, de conformidad con los principios generales del derecho contractual y mercantil.\n\nQueda expresamente prohibida su reproduccion, distribucion, comunicacion publica, cesion o puesta a disposicion de terceros, total o parcial, sin la autorizacion previa, expresa y por escrito del prestador del servicio, salvo en los supuestos en que exista una obligacion legal o requerimiento de autoridad competente.\n\nEl incumplimiento de esta obligacion podra dar lugar a las responsabilidades legales que correspondan conforme al Codigo Civil y demas normativa aplicable.\n\n2. Proteccion de datos de caracter personal\n\nEn cumplimiento de lo dispuesto en el Reglamento (UE) 2016/679, de 27 de abril (Reglamento General de Proteccion de Datos – RGPD), y en la Ley Organica 3/2018, de 5 de diciembre, de Proteccion de Datos Personales y garantia de los derechos digitales (LOPDGDD), los datos personales facilitados por el cliente seran tratados de manera licita, leal y transparente.\n\nDichos datos seran incorporados a los correspondientes sistemas de tratamiento con la finalidad exclusiva de la gestion administrativa, contractual, economica y fiscal del servicio contratado, asi como para el cumplimiento de las obligaciones legales derivadas de la relacion profesional.\n\nEl cliente podra ejercer en cualquier momento sus derechos de acceso, rectificacion, supresion, limitacion del tratamiento, oposicion y portabilidad mediante comunicacion escrita dirigida al prestador del servicio, conforme a la normativa vigente.\n\n3. Plazos de ejecucion y fecha de finalizacion del servicio\n\nEl servicio objeto del presente presupuesto contara con una fecha de inicio y una fecha de finalizacion prevista, que quedaran reflejadas en el propio documento, en la factura o en el acuerdo contractual asociado, conforme a lo dispuesto en los articulos 1254 y siguientes del Codigo Civil.\n\nCualquier modificacion de los plazos inicialmente acordados debera ser comunicada y aceptada expresamente por ambas partes. El prestador del servicio no sera responsable de los retrasos derivados de causas ajenas a su voluntad, fuerza mayor o incumplimientos imputables al cliente, conforme a lo establecido en el articulo 1105 del Codigo Civil.\n\n4. Condiciones economicas y forma de pago\n\nEl importe total del servicio se abonara de forma fraccionada, conforme a las siguientes condiciones:\n\nPago inicial o reserva de servicio: importe destinado a la reserva de fechas y recursos, que debera abonarse en el momento de la aceptacion del presupuesto. Dicho pago tendra la consideracion de señal o anticipo y sera requisito indispensable para el inicio del servicio.\n\nPago final: importe restante, que debera ser abonado a la finalizacion del servicio, en la fecha de finalizacion acordada, momento en el cual el trabajo se considerara integramente ejecutado.\n\nLa falta de abono del pago inicial implicara automaticamente la no reserva del servicio ni la obligacion por parte del prestador de iniciar los trabajos.\n\n5. Incumplimiento de pago y acciones legales\n\nEn caso de impago total o parcial de las cantidades adeudadas en los plazos establecidos, el prestador del servicio se reserva el derecho, conforme a la Ley 3/2004, de 29 de diciembre, por la que se establecen medidas de lucha contra la morosidad en las operaciones comerciales, a:\n\n- Suspender temporal o definitivamente la prestacion del servicio.\n- Reclamar los importes adeudados, incluyendo, en su caso, los intereses de demora legalmente establecidos y los costes de gestion y recobro.\n- Comunicar la deuda a los correspondientes departamentos o ficheros de gestion de impagos, cuando legalmente proceda.\n- Iniciar las acciones legales oportunas, judiciales o extrajudiciales, y trasladar la reclamacion a las autoridades y organismos competentes para la reclamacion y recuperacion forzosa de la deuda, conforme a la normativa civil y mercantil vigente.\n\n6. Legislacion aplicable y jurisdiccion\n\nEl presente aviso legal se rige e interpreta conforme a la legislacion española. Para la resolucion de cualquier controversia que pudiera derivarse de la interpretacion o ejecucion del mismo, las partes se someten expresamente a los Juzgados y Tribunales que resulten legalmente competentes, con renuncia expresa a cualquier otro fuero que pudiera corresponderles.\n\n7. Aceptacion expresa\n\nLa aceptacion del presente presupuesto y/o factura implica la aceptacion expresa, plena y sin reservas de todas las condiciones legales y contractuales recogidas en este aviso legal.';
+
+            doc.setFontSize(14);
+            doc.setFont(undefined, 'bold');
+            doc.setTextColor(102, 126, 234);
+            doc.text('AVISO LEGAL', 105, y, { align: 'center' });
+            y += 10;
+
+            doc.setFontSize(8);
+            doc.setFont(undefined, 'normal');
+            doc.setTextColor(0);
+
+            const legalLines = legalText.split('\n\n');
+            for (let i = 0; i < legalLines.length; i++) {
+                const paragraph = legalLines[i];
+                if (y > 270) {
+                    doc.addPage();
+                    y = 20;
+                }
+
+                if (paragraph.match(/^\d+\./)) {
+                    doc.setFont(undefined, 'bold');
+                    const lines = doc.splitTextToSize(paragraph, 170);
+                    doc.text(lines[0], 20, y);
+                    y += 5;
+                    if (lines.length > 1) {
+                        doc.setFont(undefined, 'normal');
+                        doc.text(lines.slice(1), 20, y);
+                        y += (lines.length - 1) * 4;
+                    }
+                } else {
+                    doc.setFont(undefined, 'normal');
+                    const lines = doc.splitTextToSize(paragraph, 170);
+                    doc.text(lines, 20, y);
+                    y += lines.length * 4;
+                }
+                y += 3;
+            }
+
+            doc.save(docType + '_' + data.docNumber + '.pdf');
+        }
+
+        addItem();
+    </script>
+</body>
+</html>
